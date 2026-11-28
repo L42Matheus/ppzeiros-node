@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone, anel %}
+{% block titulo %}Meu São João • PPzeiros{% endblock %}
+{% block appbar %}Meu São João{% endblock %}
+
+{% block hero %}
+  <p class="kicker">{{ icone('calendario') }} Meu São João 2027</p>
+  <h1>Quantos dias tu <em>já viveu</em> no PP?</h1>
+{% endblock %}
+
+{% block conteudo %}
+<section class="cartao painel-escuro escuro contador">
+  {{ anel(c.qtd, c.total, 'dias') }}
+  <div class="contador-info">
+    <h2>{{ c.titulo or 'Ainda não estreou' }}</h2>
+    {% if c.proxima %}
+      <p class="progresso-texto">Faltam <b>{{ c.proxima.faltam }} dia{{ 's' if c.proxima.faltam != 1 }}</b> para <b>{{ c.proxima.nome }}</b></p>
+    {% else %}
+      <p class="progresso-texto"><b>Temporada completa!</b> Tu é lenda.</p>
+    {% endif %}
+    <div class="acoes" style="margin-top:.9rem">
+      <button class="botao milho mini" type="button" id="compartilhar">{{ icone('compartilhar') }} Compartilhar</button>
+      <a class="botao secundario mini" style="background:rgba(255,255,255,.12);color:#fff" href="{{ url_for('artes.pagina') }}">{{ icone('imagem') }} Story</a>
+    </div>
+  </div>
+</section>
+
+{% if not logado and c.qtd > 0 %}
+<a class="cartao chamada" href="{{ url_for('auth.entrar', proximo=url_for('main.meu_sao_joao')) }}">
+  <span class="chip-icone cor-fogo">{{ icone('fogo') }}</span>
+  <div class="corpo"><b>Salva teu São João</b><p class="muted" style="font-size:.88rem">Entra pra não perder teus {{ c.qtd }} dia{{ 's' if c.qtd != 1 }} se trocar de celular.</p></div>
+  {{ icone('seta') }}
+</a>
+{% endif %}
+
+<section class="cartao">
+  <h2>{{ icone('calendario') }} Meu calendário <small>{{ c.total }} dias</small></h2>
+  <div class="calendario">
+    {% for dia in range(1, c.total + 1) %}
+      <form method="post" action="{{ url_for('main.alternar_dia', dia=dia) }}">
+        <button type="submit" class="dia {{ 'marcado' if dia in c.dias }}" aria-pressed="{{ 'true' if dia in c.dias else 'false' }}" aria-label="Dia {{ dia }}{{ ', presente' if dia in c.dias }}">{{ dia }}</button>
+      </form>
+    {% endfor %}
+  </div>
+  <p class="nota">Toca num dia pra marcar (ou desmarcar) tua presença.</p>
+</section>
+
+<section class="cartao">
+  <h2>{{ icone('trofeu') }} Conquistas</h2>
+  <ul class="lista">
+  {% for l in c.conquistas %}
+    <li class="item {{ 'ok' if l.liberada else 'bloqueado' }}">
+      <span class="marcador">{% if l.liberada %}{{ icone('check') }}{% else %}{{ l.simbolo }}{% endif %}</span>
+      <div class="corpo"><b>{{ l.nome }}</b><small>{{ l.rotulo }}</small></div>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+
+<section class="cartao">
+  <h2>{{ icone('presente') }} Recompensas</h2>
+  <ul class="lista">
+  {% for r in c.recompensas %}
+    <li class="item {{ 'ok' if r.liberada else 'bloqueado' }}">
+      <span class="marcador">{% if r.liberada %}{{ icone('presente') }}{% else %}{{ r.marco.split('/')[0] }}{% endif %}</span>
+      <div class="corpo"><b>{{ r.descricao }}</b><small>{{ r.marco }} dias • parceiro patrocinador</small></div>
+    </li>
+  {% endfor %}
+  </ul>
+  <p class="nota">{{ icone('info') }} Exemplos de benefícios — ainda sem parceiros reais.</p>
+</section>
+
+<section class="cartao">
+  <h2>{{ icone('pessoas') }} Meu perfil</h2>
+  <form method="post" action="{{ url_for('main.configurar') }}" class="formulario">
+    <div class="linha-2">
+      <label class="campo">Nome no cartão <input name="nome" maxlength="30" value="{{ g.usuario.nome }}"></label>
+      <label class="campo">Dias de festa <input name="total_dias" type="number" min="1" max="60" value="{{ c.total }}"></label>
+    </div>
+    <button class="botao fantasma" type="submit">Salvar perfil</button>
+  </form>
+  <p class="nota">30 dias é referência: a duração oficial de 2027 ainda será confirmada.</p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('compartilhar').addEventListener('click', async () => {
+    const texto = {{ ('Meu São João 2027: ' + c.qtd + '/' + c.total + ' dias no Parque do Povo' + ((' • ' + c.titulo) if c.titulo else '') + '! Tu vai pro PP hoje? #PPzeiros') | tojson }};
+    try {
+      if (navigator.share) { await navigator.share({ text: texto, url: location.origin }); return; }
+      await navigator.clipboard.writeText(texto + ' ' + location.origin);
+      alert('Texto copiado! Cola no teu story.');
+    } catch (e) { /* cancelado */ }
+  });
+</script>
+{% endblock %}

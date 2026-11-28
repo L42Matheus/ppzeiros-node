@@ -1,0 +1,17 @@
+{# Espera: enquete (resultado), pergunta, voltar; opcional: pilulas=True (grade 2x2 no hero) #}
+<div class="enquete">
+  <h3>{{ pergunta }}</h3>
+  <div class="{{ 'opcoes-pilula' if pilulas and enquete.meu_voto == null }}">
+  {% for op in enquete.opcoes %}
+    <form method="post" action="{{ url_for('main.votar', enquete_id=enquete.id) }}">
+      <input type="hidden" name="opcao" value="{{ loop.index0 }}">
+      <input type="hidden" name="voltar" value="{{ voltar }}">
+      <button class="opcao {{ 'escolhida' if enquete.meu_voto == loop.index0 }}" type="submit">
+        {% if enquete.meu_voto != null %}<i style="width: {{ op.pct }}%"></i>{% endif %}
+        <span>{{ op.texto }}</span>
+        {% if enquete.meu_voto != null %}<em>{{ op.pct }}%</em>{% endif %}
+      </button>
+    </form>
+  {% endfor %}
+  </div>
+</div>

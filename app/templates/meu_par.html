@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone %}
+{% block titulo %}Meu par de forró • PPzeiros{% endblock %}
+{% block appbar %}Meu par de forró{% endblock %}
+
+{% block hero %}
+  <p class="kicker">{{ icone('coracao') }} Meu par de forró</p>
+  <h1>Ache teu par <em>(de dança, de resenha ou de vida)</em></h1>
+  <p class="lead">Filtra por intenção, idade, interesses e quem vai pro PP hoje. Se os dois se puxarem pro forró, a conversa abre na hora.</p>
+{% endblock %}
+
+{% block conteudo %}
+{# ---------------- modos rápidos #}
+<nav class="filtros" aria-label="Modo de busca">
+  <a class="{{ 'ativo' if filtros.modo == 'todos' }}"
+     href="{{ url_for('main.meu_par', modo='todos', ver=filtros.ver, min=filtros.min, max=filtros.max, hoje=('1' if filtros.hoje else ''), local=filtros.local, visao=filtros.visao) }}">Todos</a>
+  {% for m in modos_par %}
+    <a class="{{ 'ativo' if filtros.modo == m.id }}"
+       href="{{ url_for('main.meu_par', modo=m.id, ver=filtros.ver, min=filtros.min, max=filtros.max, hoje=('1' if filtros.hoje else ''), local=filtros.local, visao=filtros.visao) }}">{{ m.emoji }} {{ m.rotulo }}</a>
+  {% endfor %}
+</nav>
+
+{# ---------------- filtros e interesses #}
+<details class="cartao filtros-par" {{ 'open' if (not meus | length) and (not fila | length) }}>
+  <summary class="filtros-par-resumo">
+    <span class="filtros-par-titulo">{{ icone('bussola') }} Filtros e interesses</span>
+    <span class="filtros-par-info">
+      {% if filtros_ativos %}<span class="tag">{{ filtros_ativos }} filtro{{ 's' if filtros_ativos != 1 }}</span>{% endif %}
+      {% if meus | length %}<span class="tag">{{ meus | length }} interesse{{ 's' if (meus | length) != 1 }}</span>{% endif %}
+      {% if (not filtros_ativos) and (not meus | length) %}<span class="muted">Ajustar</span>{% endif %}
+    </span>
+  </summary>
+
+  <form method="post" action="{{ url_for('main.salvar_filtros_par') }}" class="formulario filtros-par-form">
+    <input type="hidden" name="modo" value="{{ filtros.modo }}">
+    <input type="hidden" name="visao" value="{{ filtros.visao }}">
+
+    <div class="chips">
+      <label class="chip">
+        <input type="checkbox" name="hoje" value="1" {{ 'checked' if filtros.hoje }}>
+        <span>🔥 Só quem vai pro PP hoje</span>
+      </label>
+    </div>
+
+    <div class="linha-2">
+      <label class="campo">Quem tu quer ver
+        <select name="ver">
+          {% for item in preferencias_ver %}
+            <option value="{{ item[0] }}" {{ 'selected' if filtros.ver == item[0] }}>{{ item[1] }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="campo">De onde
+        <select name="local">
+          <option value="todos" {{ 'selected' if filtros.local == 'todos' }}>Todo mundo</option>
+          <option value="campina" {{ 'selected' if filtros.local == 'campina' }}>De Campina Grande</option>
+          <option value="turista" {{ 'selected' if filtros.local == 'turista' }}>Turistas / de fora</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="linha-2">
+      <label class="campo">Idade mínima
+        <input type="number" name="min" min="18" max="99" value="{{ filtros.min }}">
+      </label>
+      <label class="campo">Idade máxima
+        <input type="number" name="max" min="18" max="99" value="{{ filtros.max }}">
+      </label>
+    </div>
+
+    <div class="campo">
+      <span>Teus interesses no São João</span>
+      <div class="chips">
+        {% for i in interesses %}
+          <label class="chip"><input type="checkbox" name="interesse" value="{{ i }}" {{ 'checked' if i in meus }}><span>{{ i }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="acoes">
+      <button class="botao" type="submit">{{ icone('check') }} Aplicar filtros</button>
+      <a class="botao secundario" href="{{ url_for('main.meu_par', modo='todos', ver='todos', min=18, max=60, local='todos', visao=filtros.visao) }}">Limpar</a>
+    </div>
+  </form>
+</details>
+
+{# ---------------- alternar fila / lista #}
+<div class="segmentos" role="tablist" aria-label="Modo de exibição">
+  <a class="{{ 'ativo' if filtros.visao == 'fila' }}"
+     href="{{ url_for('main.meu_par', modo=filtros.modo, ver=filtros.ver, min=filtros.min, max=filtros.max, hoje=('1' if filtros.hoje else ''), local=filtros.local, visao='fila') }}">Fila do arrasta-pé ({{ fila | length }})</a>
+  <a class="{{ 'ativo' if filtros.visao == 'lista' }}"
+     href="{{ url_for('main.meu_par', modo=filtros.modo, ver=filtros.ver, min=filtros.min, max=filtros.max, hoje=('1' if filtros.hoje else ''), local=filtros.local, visao='lista') }}">Ver em lista</a>
+</div>
+
+{# ---------------- banner passe #}
+{% set total = fila | length %}
+{% if not tem_passe and total %}
+<a class="cartao bloqueio" href="{{ url_for('passe.pagina') }}">
+  <span class="chip-icone cor-milho">{{ icone('estrela') }}</span>
+  <div class="corpo">
+    <b>{{ total }} pessoa{{ 's' if total != 1 }} na tua roda agora!</b>
+    <p>Libera nomes, fotos, convites pro forró e conversas com o Passe do PP.</p>
+  </div>
+  {{ icone('seta') }}
+</a>
+{% endif %}
+
+{# ======================================================================== FILA DE DESCOBERTA #}
+{% if filtros.visao == 'fila' %}
+  {% if destaque %}
+    {% set oculto = destaque.eh_real and not tem_passe %}
+    <article class="cartao par-card">
+      <div class="par-badges">
+        {% if destaque.vai_hoje %}
+          <span class="tag hoje">🔥 Vai pro PP hoje</span>
+        {% endif %}
+        {% for m in destaque.modos_info %}
+          <span class="tag">{{ m.emoji }} {{ m.rotulo }}</span>
+        {% endfor %}
+        {% if not destaque.eh_real %}
+          <span class="tag">demonstração</span>
+        {% endif %}
+        {% if destaque.eh_real and tem_passe and destaque.me_curtiu %}
+          <span class="tag hoje">💘 Te chamou pro forró</span>
+        {% endif %}
+      </div>
+
+      <div class="par-topo">
+        {% if destaque.eh_real and tem_passe and destaque.foto %}
+          <img class="avatar grande foto" src="{{ destaque.foto }}" alt="" referrerpolicy="no-referrer">
+        {% elif destaque.eh_real %}
+          <div class="avatar grande av-1 {{ 'borrado' if oculto }}">{{ '?' if oculto else (destaque.nome[0] | upper) }}</div>
+        {% else %}
+          <div class="avatar grande av-{{ destaque.id % 6 }}">{{ destaque.nome[0] | upper }}</div>
+        {% endif %}
+
+        <div class="par-identidade">
+          <h2 class="{{ 'borrado' if oculto }}">
+            {{ 'Forrozeiro(a)' if oculto else destaque.nome }}, {{ destaque.idade }}
+          </h2>
+          {% if destaque.cidade %}
+            <p class="par-cidade">{{ icone('pin') }} {{ destaque.cidade }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if (not oculto) and destaque.bio %}
+        <p class="par-bio">{{ destaque.bio }}</p>
+      {% endif %}
+
+      {% if meus | length %}
+        <div class="compat">
+          <span class="trilho"><i style="width: {{ destaque.compat }}%"></i></span>
+          <b>{{ destaque.compat }}%</b>
+        </div>
+        {% if destaque.comuns | length %}
+          <div class="comuns">
+            {% for c in destaque.comuns %}<span>{{ c }}</span>{% endfor %}
+          </div>
+        {% endif %}
+      {% else %}
+        <div class="comuns">
+          {% for i in destaque.interesses %}<span>{{ i }}</span>{% endfor %}
+        </div>
+        <p class="nota" style="margin:.45rem 0 0">Marca teus interesses em <b>Filtros e interesses</b> pra calcular a compatibilidade.</p>
+      {% endif %}
+
+      <div class="par-acoes">
+        <form method="post" action="{{ url_for('main.pular_par') }}">
+          <input type="hidden" name="alvo" value="{{ destaque.alvo }}">
+          <input type="hidden" name="voltar" value="{{ retorno_url }}">
+          <button class="botao secundario" type="submit">Passa a vez</button>
+        </form>
+
+        {% if oculto %}
+          <a class="botao" href="{{ url_for('passe.pagina') }}">{{ icone('musica') }} Puxar pro forró</a>
+        {% else %}
+          <form method="post" action="{{ url_for('main.curtir_par') }}">
+            <input type="hidden" name="alvo" value="{{ destaque.alvo }}">
+            <input type="hidden" name="voltar" value="{{ retorno_url }}">
+            <button class="botao" type="submit">{{ icone('musica') }} Puxar pro forró</button>
+          </form>
+        {% endif %}
+
+        {% if destaque.eh_real %}
+          <a class="botao secundario icone"
+             href="{{ (url_for('main.correio', para=destaque.alvo) + '#enviar') if tem_passe else url_for('passe.pagina') }}"
+             aria-label="Mandar bilhete elegante"
+             title="Mandar bilhete elegante">{{ icone('carta') }}</a>
+        {% endif %}
+      </div>
+
+      <div class="par-rodape">
+        <span class="muted">1 de {{ fila | length }} na fila</span>
+        {% if total_pulados %}
+          <form method="post" action="{{ url_for('main.revisar_pulados') }}">
+            <input type="hidden" name="voltar" value="{{ retorno_url }}">
+            <button class="acao-post discreta" type="submit">Rever quem passou ({{ total_pulados }})</button>
+          </form>
+        {% endif %}
+      </div>
+    </article>
+  {% else %}
+    <section class="cartao vazio-feed">
+      <div class="emoji-grande">🪗</div>
+      <h2>Acabou a fila por aqui!</h2>
+      <p class="muted">
+        {% if total_pulados %}
+          Tu já passou por todo mundo com esses filtros. Pode chamar de volta quem passou ou abrir mais os filtros.
+        {% else %}
+          Ninguém apareceu com essa combinação de filtros. Tenta ampliar a idade ou trocar o modo.
+        {% endif %}
+      </p>
+      <div class="acoes" style="justify-content:center">
+        {% if total_pulados %}
+          <form method="post" action="{{ url_for('main.revisar_pulados') }}">
+            <input type="hidden" name="voltar" value="{{ retorno_url }}">
+            <button class="botao" type="submit">Rever quem passou ({{ total_pulados }})</button>
+          </form>
+        {% endif %}
+        <a class="botao secundario" href="{{ url_for('main.meu_par', modo='todos', ver='todos', min=18, max=60, local='todos', visao=filtros.visao) }}">Limpar filtros</a>
+      </div>
+    </section>
+  {% endif %}
+
+{# ======================================================================== VER EM LISTA #}
+{% else %}
+  <section class="cartao">
+    <h2>{{ icone('estrela') }} Quem vai pro PP e combina contigo <small>{{ reais | length }}</small></h2>
+    {% for p in reais %}
+    <div class="pessoa">
+      {% if tem_passe and p.foto %}<img class="avatar foto" src="{{ p.foto }}" alt="" referrerpolicy="no-referrer">
+      {% else %}<div class="avatar av-{{ loop.index % 6 }} {{ 'borrado' if not tem_passe }}">{{ (p.nome[0] | upper) if tem_passe else '?' }}</div>{% endif %}
+      <div class="corpo">
+        {# sem Passe, o nome real nem vai pro HTML #}
+        <b class="{{ 'borrado' if not tem_passe }}">{{ p.nome if tem_passe else 'Forrozeiro(a)' }}, {{ p.idade }}</b>
+        {% if p.vai_hoje %}<span class="tag hoje">🔥 Hoje</span>{% endif %}
+        {% if tem_passe and p.me_curtiu %}<span class="tag hoje">💘 Te chamou pro forró</span>{% endif %}
+        {% if p.cidade %}<small>{{ icone('pin') }} {{ p.cidade }}</small>{% endif %}
+        {% if p.modos_info | length %}
+          <div class="par-badges mini">
+            {% for m in p.modos_info %}<span class="tag">{{ m.emoji }} {{ m.rotulo }}</span>{% endfor %}
+          </div>
+        {% endif %}
+        {% if meus | length %}
+          <div class="compat"><span class="trilho"><i style="width: {{ p.compat }}%"></i></span><b>{{ p.compat }}%</b></div>
+          <div class="comuns">{% for c in p.comuns %}<span>{{ c }}</span>{% endfor %}</div>
+        {% endif %}
+        <div class="pessoa-acoes">
+          <form method="post" action="{{ url_for('main.pular_par') }}">
+            <input type="hidden" name="alvo" value="{{ p.alvo }}">
+            <input type="hidden" name="voltar" value="{{ retorno_url }}">
+            <button class="botao mini secundario" type="submit">Passa a vez</button>
+          </form>
+          {% if tem_passe %}
+            <form method="post" action="{{ url_for('main.curtir_par') }}">
+              <input type="hidden" name="alvo" value="{{ p.alvo }}">
+              <input type="hidden" name="voltar" value="{{ retorno_url }}">
+              <button class="botao mini" type="submit">{{ icone('musica') }} Puxar pro forró</button>
+            </form>
+            <a class="botao mini secundario" href="{{ url_for('main.correio', para=p.alvo) + '#enviar' }}">{{ icone('carta') }} Bilhete</a>
+          {% else %}
+            <a class="botao mini" href="{{ url_for('passe.pagina') }}">{{ icone('musica') }} Puxar pro forró</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <p class="muted">Ninguém de verdade com esses filtros agora. Quanto mais gente entrar, mais par aparece!</p>
+    {% endfor %}
+  </section>
+
+  {% if pares | length %}
+  <section class="cartao">
+    <h2>{{ icone('pessoas') }} Perfis de demonstração <small>{{ pares | length }}</small></h2>
+    {% for p in pares %}
+    <div class="pessoa">
+      <div class="avatar av-{{ p.id % 6 }}">{{ p.nome[0] }}</div>
+      <div class="corpo">
+        <b>{{ p.nome }}, {{ p.idade }}</b>
+        {% if p.vai_hoje %}<span class="tag hoje">🔥 Hoje</span>{% endif %}
+        <span class="tag">demonstração</span>
+        <small>{{ icone('pin') }} {{ p.cidade }}</small>
+        <div class="par-badges mini">
+          {% for m in p.modos_info %}<span class="tag">{{ m.emoji }} {{ m.rotulo }}</span>{% endfor %}
+        </div>
+        {% if meus | length %}
+          <div class="compat"><span class="trilho"><i style="width: {{ p.compat }}%"></i></span><b>{{ p.compat }}%</b></div>
+          <div class="comuns">{% for c in p.comuns %}<span>{{ c }}</span>{% endfor %}</div>
+        {% else %}
+          <div class="comuns">{% for i in p.interesses %}<span>{{ i }}</span>{% endfor %}</div>
+        {% endif %}
+        <div class="pessoa-acoes">
+          <form method="post" action="{{ url_for('main.pular_par') }}">
+            <input type="hidden" name="alvo" value="{{ p.alvo }}">
+            <input type="hidden" name="voltar" value="{{ retorno_url }}">
+            <button class="botao mini secundario" type="submit">Passa a vez</button>
+          </form>
+          <form method="post" action="{{ url_for('main.curtir_par') }}">
+            <input type="hidden" name="alvo" value="{{ p.alvo }}">
+            <input type="hidden" name="voltar" value="{{ retorno_url }}">
+            <button class="botao mini" type="submit">{{ icone('musica') }} Puxar pro forró</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if total_pulados %}
+  <section class="cartao par-rodape-card">
+    <span class="muted">{{ total_pulados }} pessoa{{ 's' if total_pulados != 1 }} passada{{ 's' if total_pulados != 1 }}</span>
+    <form method="post" action="{{ url_for('main.revisar_pulados') }}">
+      <input type="hidden" name="voltar" value="{{ retorno_url }}">
+      <button class="botao mini secundario" type="submit">Rever quem passou</button>
+    </form>
+  </section>
+  {% endif %}
+{% endif %}
+{% endblock %}
